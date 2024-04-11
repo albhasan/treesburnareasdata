@@ -16,7 +16,7 @@ library(purrr)
 
 out_dir <- "/home/alber/data/gabam/"
 
-years <- 1985:2024
+years <- 1985:2030
 
 cells <- c("N00W080", "N00W070", "N00W060", "N00W050", "N00W040",
            "S10W080", "S10W070", "S10W060", "S10W050", "S10W040",
@@ -25,6 +25,13 @@ cells <- c("N00W080", "N00W070", "N00W060", "N00W050", "N00W040",
            "S40W080", "S40W070", "S40W060", "S40W050", "S40W040")
 
 time_out <- 3600 * 3
+
+
+
+#---- Validation ----
+
+if (!dir.exists(out_dir))
+    stop(sprintf("Output directory not found: %s", out_dir))
 
 
 

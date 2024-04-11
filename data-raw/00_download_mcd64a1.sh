@@ -25,7 +25,7 @@ fi
 # Load ED_TOKEN
 source "${FILE}"
 
-URL="https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/6/MCD64A1/"
+URL="https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MCD64A1/"
 
 # Download data
 wget -e robots=off -m -np -R .html,.tmp -nH --cut-dirs=3 "${URL}" --header \"Authorization: Bearer $ED_TOKEN\" -P "${OUT_DIR}"

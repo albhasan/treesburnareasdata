@@ -8,6 +8,13 @@ library(dplyr)
 library(geobr) 
 library(sf)
 
+
+out_dir <- "~/Documents/data/geodata"
+out_file <- file.path(out_dir, "brazilian_states_2010.gpkg")
+
+if (!dir.exists(out_dir))
+    stop(sprintf("Output directory not found: %s", out_dir))
+
 sf::sf_use_s2(FALSE)
 
 br_state <- 
@@ -16,4 +23,5 @@ br_state <-
 
 stopifnot("Brazilian states are invalid!" = all(sf::st_is_valid(br_state)))
 
-sf::st_write(br_state, "~/Documents/data/geodata/brazilian_states_2010.gpkg")
+sf::st_write(br_state, out_file)
+

@@ -15,7 +15,7 @@ fi
 
 SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
 
-URL_FILE="${SCRIPT_DIR}"/urls_prodes.txt"
+URL_FILE="${SCRIPT_DIR}/urls_prodes.txt"
 if [ ! -f "${URL_FILE}" ]; then
     echo "ERROR: $URL_FILE not found!" >& 2
     exit 1
