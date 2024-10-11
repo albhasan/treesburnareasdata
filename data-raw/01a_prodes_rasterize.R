@@ -21,9 +21,9 @@ library(terra)
 #---- Set up ----
 
 out_dir <- "/home/alber/Documents/data/treesburnedareas"
-stopifnot("Out directory not found: " = dir.exists(out_dir))
+stopifnot("Output directory not found: " = dir.exists(out_dir))
 
-prodes_year <- "2021"
+prodes_year <- "2022"
 
 prodes_raster   <- file.path(out_dir, "prodes_raster.tif")
 prodes_viewdate <- file.path(out_dir, "prodes_viewdate.tif")
@@ -32,29 +32,29 @@ rm(out_dir)
 # NOTE: Use the biome, not the Brazilian Legal Amazon.
 data_dir <- "/home/alber/data/prodes/amazonia"
 stopifnot("Data directory not found: " = dir.exists(data_dir))
-cloud_shp <- file.path(data_dir, "cloud_biome.shp")
-def07_shp <- file.path(data_dir, "accumulated_deforestation_2007_biome.shp")
-defor_shp <- file.path(data_dir, "yearly_deforestation_biome.shp")
-fores_shp <- file.path(data_dir, "forest_biome_2021.shp")
-hydro_shp <- file.path(data_dir, "hydrography_biome.shp")
-nofor_shp <- file.path(data_dir, "no_forest_biome.shp")
-resid_shp <- file.path(data_dir, "residual_biome.shp")
-prodes_tif <- file.path(data_dir,
-                        "PDigital2000_2021_AMZ_raster_v20220915_bioma.tif")
 
-stopifnot("PRODES files not found!" = file.exists(cloud_shp, def07_shp,
-                                                  defor_shp, fores_shp,
-                                                  hydro_shp, nofor_shp,
-                                                  resid_shp, prodes_tif))
+prodes_gpkg <- file.path(data_dir, "prodes_amazonia.gpkg")
+prodes_tif <- file.path(data_dir, 
+    "prodes_amazonia_raster_2000_2022_v20231109.tif")
+
+stopifnot("PRODES files not found!" = file.exists(prodes_gpkg, prodes_tif))
 stopifnot("The PRODES year doesn't match the PRODES tif" =
           all(stringr::str_detect(basename(prodes_tif),
                                   pattern = prodes_year)))
-stopifnot("The PRODES year doesn't match the PRODES forest shp" =
-          all(stringr::str_detect(basename(fores_shp),
-                                  pattern = prodes_year)))
-
 stopifnot("Ouput file already exists!" = !(file.exists(prodes_raster)))
 stopifnot("Ouput file already exists!" = !(file.exists(prodes_viewdate)))
+
+#NOTE: Clouds are no longer part of PRODES raster. However, without them,
+#      PRODES raster presents holes.
+cloud_vf <- "cloud_biome"
+def07_vf <- "accumulated_deforestation_2007_biome"
+defor_vf <- "yearly_deforestation_biome"
+#defsm_vf <- "yearly_deforestation_smaller_than_625ha_biome"
+#defnf_vf <- "yearly_deforestation_nf_biome"
+fores_vf <- "forest_biome"
+hydro_vf <- "hydrography_biome"
+nofor_vf <- "no_forest_biome"
+resid_vf <- "residual_biome"
 
 
 
@@ -67,12 +67,14 @@ prodes_codes <-
                         names_to = c("X1", "source", "year"),
                         names_sep = "_",
                         values_to = "prodes_class") %>%
-    dplyr::filter(source == "shp",
-                  year == prodes_year) %>%
+    #dplyr::filter(source %in% c("shp", "gpkg"),
+    #              year == prodes_year) %>%
     dplyr::select(prodes_code, prodes_class) %>%
     ensurer::ensure_that(
         nrow(.) > 0,
         err_desc = "No PRODES codes found for the given type and year.") %>%
+    # Remove classes that don't exits in PRODES of the given year.
+    tidyr::drop_na(prodes_class) %>%
     (function(x) {
         x %>%
             dplyr::pull(prodes_code) %>%
@@ -81,33 +83,47 @@ prodes_codes <-
     })
 
 # Read PRODES' shapefiles.
-cloud_sf <- sf::read_sf(cloud_shp)
-def07_sf <- sf::read_sf(def07_shp)
-defor_sf <- sf::read_sf(defor_shp)
-fores_sf <- sf::read_sf(fores_shp)
-hydro_sf <- sf::read_sf(hydro_shp)
-nofor_sf <- sf::read_sf(nofor_shp)
-resid_sf <- sf::read_sf(resid_shp)
-rm(cloud_shp, def07_shp, defor_shp, fores_shp, hydro_shp, nofor_shp, resid_shp)
+cloud_sf <- 
+    prodes_gpkg %>%
+    sf::read_sf(layer = cloud_vf) %>%
+    dplyr::filter(class_name == paste0("NUVEM_", prodes_year)) %>%
+    ensurer::ensure_that(nrow(.) > 0, err_desc = "No clouds found!")
+fores_sf <- 
+    prodes_gpkg %>%
+    sf::read_sf(layer = fores_vf) %>%
+    dplyr::filter(class_name == paste0("FOREST_", prodes_year)) %>%
+    ensurer::ensure_that(nrow(.) > 0, err_desc = "No forest found!")
+
+def07_sf <- sf::read_sf(dsn = prodes_gpkg, layer = def07_vf)
+defor_sf <- sf::read_sf(dsn = prodes_gpkg, layer = defor_vf)
+hydro_sf <- sf::read_sf(dsn = prodes_gpkg, layer = hydro_vf)
+nofor_sf <- sf::read_sf(dsn = prodes_gpkg, layer = nofor_vf)
+resid_sf <- sf::read_sf(dsn = prodes_gpkg, layer = resid_vf)
+
+#NOTE: Are small areas part of Prodes' raster? No, they aren't.
 
 # Find the common names among PRODES' shapefiles.
-common_names <- Reduce(intersect, lapply(list(cloud_sf, def07_sf, defor_sf,
-                                              fores_sf, hydro_sf, nofor_sf,
-                                              resid_sf),
-                                         colnames))
+common_names <- Reduce(intersect, lapply(
+    list(cloud_sf, def07_sf, defor_sf, fores_sf, hydro_sf, nofor_sf, resid_sf), 
+    colnames
+))
 
 # Bind the PRODES' shapefiles into one.
-prodes_sf <- rbind(cloud_sf[cloud_sf$class_name == paste0("NUVEM_",
-                                                          prodes_year),
-                            common_names],
-                   def07_sf[common_names],
-                   defor_sf[common_names],
-                   fores_sf[common_names],
-                   hydro_sf[common_names],
-                   nofor_sf[common_names],
-                   resid_sf[common_names])
+prodes_sf <- rbind(
+    cloud_sf[cloud_sf$class_name == paste0("NUVEM_", prodes_year),
+             common_names],
+    def07_sf[common_names],
+    defor_sf[common_names],
+    fores_sf[common_names],
+    hydro_sf[common_names],
+    nofor_sf[common_names],
+    resid_sf[common_names]
+)
 rm(cloud_sf, def07_sf, defor_sf, fores_sf, hydro_sf, nofor_sf, resid_sf,
    common_names)
+
+stopifnot("Missmatch between PRODES' codes obtained versus expected !" = 
+    sort(unique(prodes_sf$class_name)) %in% names(prodes_codes))
 
 # Recode class names into integers.
 prodes_sf <-
@@ -117,8 +133,6 @@ prodes_sf <-
                                               .missing = NA_integer_)) %>%
     dplyr::select(prodes_code, image_date)
 
-stopifnot("Unmatched PRODES codes found!" =
-          sum(is.na(prodes_sf[["prodes_code"]])) == 0)
 
 # Rasterize PRODES.
 terra::rasterize(terra::vect(prodes_sf),
@@ -141,11 +155,18 @@ terra::rasterize(terra::vect(prodes_sf),
 #---- Rasterize PRODES' view date ----
 
 # NOTE: Convert PRODES' image date to number of days since 1970-01-01.
-prodes_date_sf <-
-    prodes_sf %>%
-    dplyr::filter(!is.na(image_date),
-                  image_date != " ") %>%
-    dplyr::mutate(prodes_date = as.integer(as.Date(image_date)))
+if (inherits(prodes_sf[["image_date"]], what = "Date")) {
+    prodes_date_sf <-
+        prodes_sf %>%
+        dplyr::filter(!is.na(image_date)) %>%
+        dplyr::mutate(prodes_date = as.integer(as.Date(image_date)))
+} else {
+    prodes_date_sf <-
+        prodes_sf %>%
+        dplyr::filter(!is.na(image_date),
+                      image_date != " ") %>%
+        dplyr::mutate(prodes_date = as.integer(as.Date(image_date)))
+}
 
 terra::rasterize(x = terra::vect(prodes_date_sf),
                  y = terra::rast(prodes_tif),

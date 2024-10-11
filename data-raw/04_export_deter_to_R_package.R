@@ -4,7 +4,6 @@
 ###############################################################################
 
 library(dplyr)
-library(ensurer)
 library(forcats)
 library(ggplot2)
 library(ggsankey)
@@ -14,29 +13,32 @@ library(sf)
 library(stringr)
 library(terra)
 library(tibble)
-library(treemapify)
+#library(treemapify)
 library(tidyr)
 library(units)
 
+library(treesburnareas)
 
 
-# NOTE: 
-# - Do NOT use data.table because it scrambles the data in the sf object.
+# NOTE: Do NOT use data.table because it scrambles the data in the sf object.
 
 
 #---- Configuration ----
 
+stopifnot("data directorny not found" = dir.exists("./data"))
 stopifnot("Old RDA files found!" =
-          length(list.files(path = "./data", pattern = "*.rda")) > 0)
+          length(list.files(path = "./data", pattern = "*.rda")) == 0)
 
 reuse_temporal_files <- FALSE
 
 # Inputs
-prodes_year     <- "2021"
+prodes_year     <- "2022"
 prodes_raster   <- "/home/alber/Documents/data/treesburnedareas/prodes_raster.tif"
 prodes_viewdate <- "/home/alber/Documents/data/treesburnedareas/prodes_viewdate.tif"
 deter_gpkg      <- "/home/alber/Documents/data/treesburnedareas/deter_qgis.gpkg"
 deter_lyr       <- "deter_qgis"
+
+
 
 # Outputs
 tmp_dir <- "/home/alber/Documents/data/treesburnedareas/tmp"
@@ -59,12 +61,15 @@ prodes_codes <-
                         names_sep = "_",
                         values_to = "prodes_class") %>%
     suppressWarnings() %>%
-    dplyr::filter(source == "shp",
+    # NOTE: Use source == "shp" for PRODES year 2021 and before and "gpkg" from
+    #       2022 on.
+    dplyr::filter(source == "gpkg",
                   year == prodes_year) %>%
     dplyr::select(prodes_code, prodes_class) %>%
-    ensurer::ensure_that(
-        nrow(.) > 0,
-        err_desc = "No PRODES codes found for the given year and source") %>%
+    (function(x){
+ stopifnot("No PRODES codes found for the given year and source" = nrow(x) > 0)
+        return(x)
+    }) %>%
     (function(x) {
          x %>%
             dplyr::pull(prodes_class) %>%
@@ -80,13 +85,19 @@ sarea_sf <-
     deter_gpkg %>%
     sf::read_sf(layer = deter_lyr) %>%
     dplyr::mutate(subarea_id = as.integer(subarea_id)) %>%
-    ensurer::ensure_that(as.character(sf::st_geometry_type(.,
-                                      by_geometry = FALSE)) == "POLYGON",
-                         err_desc = "Expected geometry type POLYGON") %>%
-    ensurer::ensure_that(nrow(.) == length(unique(.$subarea_id)),
-                         err_desc = "subarea_id isn't unique!") %>%
-    dplyr::mutate(VIEW_DATE = lubridate::as_date(VIEW_DATE),
-                  year = treesburnareas::compute_prodes_year(VIEW_DATE)) %>%
+    (function(x) {
+        stopifnot("Expected geometry type POLYGON" =
+    as.character(sf::st_geometry_type(x, by_geometry = FALSE)) == "POLYGON"
+        )
+        return(x)
+    }) %>%
+    (function(x) {
+        stopifnot("subarea_id isn't unique!" = 
+            nrow(x) == length(unique(x$subarea_id)))
+        return(x)
+    }) %>%
+    dplyr::mutate(view_date = lubridate::as_date(view_date),
+                  year = treesburnareas::compute_prodes_year(view_date)) %>%
     dplyr::filter(!is.na(xy_id),
                   !is.na(subarea_ha),
                   subarea_ha > 0,
@@ -95,8 +106,8 @@ sarea_sf <-
     sf::st_cast(to = "POLYGON",
                 do_split = FALSE) %>%
     dplyr::select(-x, -y) %>%
-    dplyr::distinct(xy_id, VIEW_DATE, .keep_all = TRUE) %>%
-    dplyr::arrange(xy_id, VIEW_DATE) %>%
+    dplyr::distinct(xy_id, view_date, .keep_all = TRUE) %>%
+    dplyr::arrange(xy_id, view_date) %>%
     # NOTE: This throws a warning because sf::st_centroid assumes attributes 
     #       are constant over geometries
     (function(x) {
@@ -187,11 +198,11 @@ subarea_prodes <-
                                               .default = NA_character_,
                                               .missing = NA_character_)) %>%
     dplyr::select(-prodes_code) %>%
-    dplyr::rename(CLASSNAME = prodes_name,
-                  VIEW_DATE = prodes_date) %>%
+    dplyr::rename(classname = prodes_name,
+                  view_date = prodes_date) %>%
     dplyr::mutate(data_source = "PRODES") %>%
-    dplyr::filter(!is.na(CLASSNAME),
-                  !is.na(VIEW_DATE))
+    dplyr::filter(!is.na(classname),
+                  !is.na(view_date))
 
 stopifnot("Unique xy_ids expected" =
           length(unique(subarea_prodes[["xy_id"]])) == nrow(subarea_prodes))
@@ -211,10 +222,10 @@ rm(subarea_prodes)
 
 sarea_tb <-
     sarea_tb %>%
-    dplyr::select(CLASSNAME, QUADRANT, PATH_ROW, VIEW_DATE, SENSOR, SATELLITE,
-                  AREAUCKM, UC, AREAMUNKM, MUNICIPALI, GEOCODIBGE, UF,
+    dplyr::select(classname, quadrant, path_row, view_date, sensor, satellite,
+                  areauckm, uc, areamunkm, municipali, geocodibge, uf,
                   xy_id, subarea_ha, in_prodes, year, data_source) %>%
-    dplyr::mutate(year = treesburnareas::compute_prodes_year(VIEW_DATE))
+    dplyr::mutate(year = treesburnareas::compute_prodes_year(view_date))
 
 sarea_tb %>%
     dplyr::summarise(dplyr::across(dplyr::everything(), ~ sum(is.na(.))))

@@ -54,4 +54,6 @@ gdal_calc.py -A "${TIF_FILE}" --calc="A > 0" --outfile "${OUT_TIF}" \
 # Vectorize PRODES binary raster.
 gdal_polygonize.py "${OUT_TIF}" -f GPKG "${OUT_VEC}" "${VEC_NAME}" -q
 
+echo "INFO: prodes mask writen to ${OUT_VEC}"
+
 exit 0
