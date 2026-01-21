@@ -1,13 +1,13 @@
 #!/usr/bin/Rscript
 
 ###############################################################################
-# download brazilian states vector.
+# DOWNLOAD BRAZILIAN STATES VECTOR.
+# 2024-10-16
 ###############################################################################
 
 library(dplyr)
-library(geobr) 
+library(geobr)
 library(sf)
-
 
 out_dir <- "~/Documents/data/geodata"
 out_file <- file.path(out_dir, "brazilian_states_2010.gpkg")
@@ -17,7 +17,7 @@ if (!dir.exists(out_dir))
 
 sf::sf_use_s2(FALSE)
 
-br_state <- 
+br_state <-
     geobr::read_state(year = 2010) %>%
     sf::st_make_valid()
 

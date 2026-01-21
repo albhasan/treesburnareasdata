@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 
 ###############################################################################
-# Download ESA MODIS Fire_cci Burned Area data - Pixel product (only South 
-# America)
+# DOWNLOAD ESA MODIS FIRE_CCI BURNED AREA DATA - PIXEL PRODUCT (ONLY SOUTH 
+# AMERICA)
+# 2024-10-16
 #------------------------------------------------------------------------------
 # NOTE: 
 # - Run once a month!

@@ -2,6 +2,7 @@
 ###############################################################################
 # EXPORT DETER SHP TO GEOPACKAGE AND FIX THEIR POLYGONS.
 # NOTE: Use deter_public_vis.gpkg for visualization ONLY!
+# 2024-10-21
 ###############################################################################
 
 

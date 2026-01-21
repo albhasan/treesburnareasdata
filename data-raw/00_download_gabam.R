@@ -1,6 +1,7 @@
 #!/usr/bin/Rscript
 ###############################################################################
-# Download GABAM fire data for Brazil
+# DOWNLOAD GABAM FIRE DATA FOR BRAZIL
+# 2024-10-16
 #------------------------------------------------------------------------------
 # Adapted from https://www.victor-vandermeers.ch/post/r-gabam/
 ###############################################################################

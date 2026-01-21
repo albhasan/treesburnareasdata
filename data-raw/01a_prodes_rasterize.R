@@ -8,10 +8,11 @@
 #       raster doesn't fit exactly the TerraBrasilies raster. This could, for
 #       example, change the results of computing the mode in each DETER
 #       subarea.
+#------------------------------------------------------------------------------
+# 2024-10-16
 ###############################################################################
 
 library(dplyr)
-library(ensurer)
 library(readr)
 library(sf)
 library(tidyr)
@@ -70,9 +71,12 @@ prodes_codes <-
     #dplyr::filter(source %in% c("shp", "gpkg"),
     #              year == prodes_year) %>%
     dplyr::select(prodes_code, prodes_class) %>%
-    ensurer::ensure_that(
-        nrow(.) > 0,
-        err_desc = "No PRODES codes found for the given type and year.") %>%
+    (function(x) {
+        stopifnot(
+            "No PRODES codes found for the given type and year" = nrow(x) > 0
+        )
+        return(x)
+    }) %>%
     # Remove classes that don't exits in PRODES of the given year.
     tidyr::drop_na(prodes_class) %>%
     (function(x) {
@@ -87,12 +91,18 @@ cloud_sf <-
     prodes_gpkg %>%
     sf::read_sf(layer = cloud_vf) %>%
     dplyr::filter(class_name == paste0("NUVEM_", prodes_year)) %>%
-    ensurer::ensure_that(nrow(.) > 0, err_desc = "No clouds found!")
+    (function(x) {
+        stopifnot("No clouds found!" = nrow(x) > 0)
+        return(x)
+    })
 fores_sf <- 
     prodes_gpkg %>%
     sf::read_sf(layer = fores_vf) %>%
     dplyr::filter(class_name == paste0("FOREST_", prodes_year)) %>%
-    ensurer::ensure_that(nrow(.) > 0, err_desc = "No forest found!")
+    (function(x) {
+        stopifnot("No forests found!" = nrow(x) > 0)
+        return(x)
+    })
 
 def07_sf <- sf::read_sf(dsn = prodes_gpkg, layer = def07_vf)
 defor_sf <- sf::read_sf(dsn = prodes_gpkg, layer = defor_vf)

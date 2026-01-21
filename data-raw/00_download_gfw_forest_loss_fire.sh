@@ -1,7 +1,8 @@
 #!/bin/bash
 
 ###############################################################################
-# Download GFW Global Forest Loss due to Fire
+# DOWNLOAD GFW GLOBAL FOREST LOSS DUE TO FIRE
+# 2024-10-16
 #------------------------------------------------------------------------------
 # NOTE:
 # - Run once a year.
